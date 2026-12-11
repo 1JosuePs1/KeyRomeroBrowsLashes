@@ -87,7 +87,7 @@ function toAppointment(row: Record<string, unknown>) {
     total: row.total,
     deposit: row.deposit,
     receiptName: row.receipt_name,
-    receiptDataUrl: row.receipt_data_url,
+    hasReceipt: row.has_receipt === true,
     status: row.status ?? 'pending',
   }
 }
@@ -151,7 +151,7 @@ export default async function handler(request: IncomingMessage, response: Server
 
     if (request.method === 'GET') {
       if (!isAdminRequest(request)) { sendJson(response, 401, { error: 'No autorizado' }); return }
-      const rows = await sql`SELECT id, created_at, name, phone, email, services, date::text, time, total, deposit, receipt_name, receipt_data_url, status FROM appointments ORDER BY created_at DESC`
+      const rows = await sql`SELECT id, created_at, name, phone, email, services, date::text, time, total, deposit, receipt_name, receipt_data_url IS NOT NULL AS has_receipt, status FROM appointments ORDER BY created_at DESC`
       sendJson(response, 200, {
         appointments: rows.filter((row) => row.status !== 'archived').map(toAppointment),
         archivedAppointments: rows.filter((row) => row.status === 'archived').map(toAppointment),
@@ -197,7 +197,7 @@ export default async function handler(request: IncomingMessage, response: Server
         rows = await sql`
           INSERT INTO appointments (id, created_at, name, phone, email, services, date, time, total, deposit, receipt_name, receipt_data_url)
           VALUES (${body.id}, ${body.createdAt ?? new Date().toISOString()}, ${body.name}, ${phone}, ${email}, ${body.services}, ${body.date}, ${body.time}, ${body.total ?? 0}, ${body.deposit ?? 0}, ${receiptName}, ${receiptDataUrl ?? null})
-          RETURNING id, created_at, name, phone, email, services, date::text, time, total, deposit, receipt_name, receipt_data_url, status
+          RETURNING id, created_at, name, phone, email, services, date::text, time, total, deposit, receipt_name, receipt_data_url IS NOT NULL AS has_receipt, status
         `
       } catch (error) {
         if (error instanceof Error && (error.message.includes('appointments_date_time_key') || error.message.includes('date_time_key'))) {
@@ -273,7 +273,7 @@ export default async function handler(request: IncomingMessage, response: Server
       const rows = await sql`
         UPDATE appointments SET date = ${body.date}, time = ${body.time}
         WHERE id = ${body.id}
-        RETURNING id, created_at, name, phone, email, services, date::text, time, total, deposit, receipt_name, receipt_data_url, status
+        RETURNING id, created_at, name, phone, email, services, date::text, time, total, deposit, receipt_name, receipt_data_url IS NOT NULL AS has_receipt, status
       `
       if (!rows.length) { sendJson(response, 404, { error: 'Cita no encontrada' }); return }
       const current = currentRows[0] as { date: string; time: string }

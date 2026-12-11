@@ -10,6 +10,7 @@ export type Appointment = {
   total: number
   deposit: number
   receiptName: string
+  hasReceipt?: boolean
   receiptDataUrl?: string
   status?: 'pending' | 'archived'
 }
